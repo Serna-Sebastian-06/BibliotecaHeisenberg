@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Data.Sqlite;
 using BibliotecaHeisenberg.Data;
 using BibliotecaHeisenberg.Models;
+using BibliotecaHeisenberg.Exceptions;
 
 namespace BibliotecaHeisenberg.Repositories
 {
@@ -49,6 +50,134 @@ namespace BibliotecaHeisenberg.Repositories
             return id;
         }
 
+        public long RegistrarPrestamoConTransaccion(Prestamo prestamo)
+        {
+            ValidarPrestamo(prestamo);
+
+            using var connection = _database.GetConnection();
+            using var transaction = connection.BeginTransaction();
+
+            try
+            {
+                // 1. Marcar el libro como no disponible verificando que esté disponible
+                using var cmdLibro = connection.CreateCommand();
+                cmdLibro.Transaction = transaction;
+                cmdLibro.CommandText = """
+                    UPDATE libros
+                    SET disponible = 0
+                    WHERE id = $libroId AND disponible = 1;
+                    """;
+                cmdLibro.Parameters.AddWithValue("$libroId", prestamo.LibroPrestado.Id);
+
+                int filasLibro = cmdLibro.ExecuteNonQuery();
+                if (filasLibro == 0)
+                {
+                    throw new LibroNoDisponibleException(
+                        $"El libro '{prestamo.LibroPrestado.Titulo}' no existe o ya se encuentra prestado."
+                    );
+                }
+
+                // 2. Insertar el registro del préstamo
+                using var cmdPrestamo = connection.CreateCommand();
+                cmdPrestamo.Transaction = transaction;
+                cmdPrestamo.CommandText = """
+                    INSERT INTO prestamos (
+                        libro_id,
+                        usuario_id,
+                        fecha_prestamo,
+                        fecha_limite,
+                        fecha_devolucion,
+                        estado
+                    )
+                    VALUES (
+                        $libroId,
+                        $usuarioId,
+                        $fechaPrestamo,
+                        $fechaLimite,
+                        $fechaDevolucion,
+                        $estado
+                    )
+                    RETURNING id;
+                    """;
+
+                AgregarParametros(cmdPrestamo, prestamo);
+
+                long idGenerado = Convert.ToInt64(cmdPrestamo.ExecuteScalar());
+
+                transaction.Commit();
+
+                prestamo.Id = (int)idGenerado;
+                prestamo.LibroPrestado.Disponible = false;
+                return idGenerado;
+            }
+            catch
+            {
+                transaction.Rollback();
+                throw;
+            }
+        }
+
+        public bool RegistrarDevolucionConTransaccion(long prestamoId)
+        {
+            using var connection = _database.GetConnection();
+            using var transaction = connection.BeginTransaction();
+
+            try
+            {
+                // 1. Consultar el libro_id asociado al préstamo activo
+                using var cmdConsulta = connection.CreateCommand();
+                cmdConsulta.Transaction = transaction;
+                cmdConsulta.CommandText = """
+                    SELECT libro_id
+                    FROM prestamos
+                    WHERE id = $prestamoId AND estado != 'Devuelto';
+                    """;
+                cmdConsulta.Parameters.AddWithValue("$prestamoId", prestamoId);
+
+                object? resultadoLibroId = cmdConsulta.ExecuteScalar();
+                if (resultadoLibroId == null || resultadoLibroId == DBNull.Value)
+                {
+                    throw new InvalidOperationException(
+                        $"El préstamo #{prestamoId} no existe o ya fue devuelto."
+                    );
+                }
+
+                long libroId = Convert.ToInt64(resultadoLibroId);
+
+                // 2. Actualizar el préstamo a estado Devuelto con la fecha actual
+                using var cmdPrestamo = connection.CreateCommand();
+                cmdPrestamo.Transaction = transaction;
+                cmdPrestamo.CommandText = """
+                    UPDATE prestamos
+                    SET
+                        estado = 'Devuelto',
+                        fecha_devolucion = $fechaDevolucion
+                    WHERE id = $prestamoId;
+                    """;
+                cmdPrestamo.Parameters.AddWithValue("$fechaDevolucion", DateTime.Now.ToString("O"));
+                cmdPrestamo.Parameters.AddWithValue("$prestamoId", prestamoId);
+                cmdPrestamo.ExecuteNonQuery();
+
+                // 3. Liberar el libro marcándolo como disponible
+                using var cmdLibro = connection.CreateCommand();
+                cmdLibro.Transaction = transaction;
+                cmdLibro.CommandText = """
+                    UPDATE libros
+                    SET disponible = 1
+                    WHERE id = $libroId;
+                    """;
+                cmdLibro.Parameters.AddWithValue("$libroId", libroId);
+                cmdLibro.ExecuteNonQuery();
+
+                transaction.Commit();
+                return true;
+            }
+            catch
+            {
+                transaction.Rollback();
+                throw;
+            }
+        }
         public IReadOnlyList<Prestamo> ObtenerTodos()
         {
             var prestamos = new List<Prestamo>();
