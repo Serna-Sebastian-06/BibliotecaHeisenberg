@@ -94,6 +94,8 @@ while (true)
     {
         Console.WriteLine($"Operación inválida: {ex.Message}");
     }
+
+    PausarYLimpiar();
 }
 
 void MostrarMenuPrincipal()
@@ -412,4 +414,16 @@ long LeerEntero(string mensaje, long minimo, long maximo = long.MaxValue)
         }
         Console.WriteLine($"Ingrese un número entero entre {minimo} y {maximo}.");
     }
+}
+
+void PausarYLimpiar()
+{
+    if (Console.IsInputRedirected || Console.IsOutputRedirected)
+    {
+        return;
+    }
+
+    Console.Write("\nPresione cualquier tecla para continuar...");
+    Console.ReadKey(intercept: true);
+    Console.Clear();
 }
