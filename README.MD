@@ -2,10 +2,10 @@
 
 Aplicación de consola desarrollada en **C# (.NET 10)** con persistencia relacional local en **SQLite**, arquitectura por capas y patrón repositorio, siguiendo los lineamientos de la guía **GFPI-F-135 V04** del **SENA – Centro de Tecnología de la Manufactura Avanzada (CTMA)**.
 
-* **Evidencia:** `220501097-04-AA1 – EV10 – Persistencia de datos con SQLite y patrón repositorio en C# aplicada al Sistema de Biblioteca`
-* **Programa:** Tecnología en Análisis y Desarrollo de Software (ADSO) — Ficha **3412768**
-* **Aprendiz:** Sebastián Serna Gaviria
-* **Versión actual:** `v1.1.0`
+- **Evidencia:** `220501097-04-AA1 – EV10 – Persistencia de datos con SQLite y patrón repositorio en C# aplicada al Sistema de Biblioteca`
+- **Programa:** Tecnología en Análisis y Desarrollo de Software (ADSO) — Ficha **3412768**
+- **Aprendiz:** Sebastián Serna Gaviria
+- **Versión actual:** `v1.1.0`
 
 ---
 
@@ -29,11 +29,11 @@ Aplicación de consola desarrollada en **C# (.NET 10)** con persistencia relacio
 
 ## ✨ Características Principales
 
-* **Módulo de Libros:** Registro, consulta general, búsqueda por ISBN, título y autor, ordenamiento alfabético, actualización y eliminación.
-* **Módulo de Usuarios:** Registro, listado, búsqueda por documento y nombre, ordenamiento, actualización (incluyendo estado activo/inactivo) y eliminación.
-* **Módulo de Préstamos y Devoluciones:** Registro de préstamos con cálculo de fecha límite, devoluciones atómicas, filtrado por estado (`Activo`, `Devuelto`, `Vencido`) y ordenamiento por fecha límite.
-* **Estadísticas y KPIs en Tiempo Real:** Cálculo persistente mediante consultas escalares (`COUNT(*)`) de libros totales, disponibles, prestados, usuarios activos y préstamos históricos/activos.
-* **Persistencia Automática:** Almacenamiento local en `%LocalAppData%\BibliotecaHeisenberg\biblioteca.db` independiente de recompilaciones (`bin/` y `obj/`).
+- **Módulo de Libros:** Registro, consulta general, búsqueda por ISBN, título y autor, ordenamiento alfabético, actualización y eliminación.
+- **Módulo de Usuarios:** Registro, listado, búsqueda por documento y nombre, ordenamiento, actualización (incluyendo estado activo/inactivo) y eliminación.
+- **Módulo de Préstamos y Devoluciones:** Registro de préstamos con cálculo de fecha límite, devoluciones atómicas, filtrado por estado (`Activo`, `Devuelto`, `Vencido`) y ordenamiento por fecha límite.
+- **Estadísticas y KPIs en Tiempo Real:** Cálculo persistente mediante consultas escalares (`COUNT(*)`) de libros totales, disponibles, prestados, usuarios activos y préstamos históricos/activos.
+- **Persistencia Automática:** Almacenamiento local en `%LocalAppData%\BibliotecaHeisenberg\biblioteca.db` independiente de recompilaciones (`bin/` y `obj/`).
 
 ---
 
@@ -74,21 +74,22 @@ BibliotecaHeisenberg/
 ```
 
 ### Responsabilidad de cada capa
-| Capa | Responsabilidad |
-| :--- | :--- |
-| **`Data/`** | Construye la cadena de conexión con `SqliteConnectionStringBuilder` (`Mode = ReadWriteCreate`, `ForeignKeys = true`), abre conexiones bajo demanda y ejecuta `Initialize()`. |
-| **`Models/`** | Representa las entidades del dominio (`Libro`, `Usuario`, `Prestamo`, `EstadoPrestamo`). |
+
+| Capa                | Responsabilidad                                                                                                                                                               |
+| :------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`Data/`**         | Construye la cadena de conexión con `SqliteConnectionStringBuilder` (`Mode = ReadWriteCreate`, `ForeignKeys = true`), abre conexiones bajo demanda y ejecuta `Initialize()`.  |
+| **`Models/`**       | Representa las entidades del dominio (`Libro`, `Usuario`, `Prestamo`, `EstadoPrestamo`).                                                                                      |
 | **`Repositories/`** | Ejecuta consultas SQL parametrizadas (`Parameters.AddWithValue`), mapea registros con `SqliteDataReader`, recupera IDs con `RETURNING id` y libera recursos mediante `using`. |
-| **`Services/`** | Recibe las interfaces de repositorio por inyección en el constructor, aplica validaciones de negocio, ordena resultados con LINQ y expone KPIs. |
-| **`Exceptions/`** | Define excepciones de dominio específicas para reglas de préstamo. |
+| **`Services/`**     | Recibe las interfaces de repositorio por inyección en el constructor, aplica validaciones de negocio, ordena resultados con LINQ y expone KPIs.                               |
+| **`Exceptions/`**   | Define excepciones de dominio específicas para reglas de préstamo.                                                                                                            |
 
 ---
 
 ## 🗄️ Diseño y Esquema de la Base de Datos (SQLite)
 
-* **Motor:** SQLite embebido (`Microsoft.Data.Sqlite` 10.0.*)
-* **Ubicación del archivo:** `%LocalAppData%\BibliotecaHeisenberg\biblioteca.db`
-* **Configuración:** Tablas declaradas en modo **`STRICT`** para tipado rígido, claves foráneas habilitadas (`ForeignKeys = true`), valores booleanos almacenados como `INTEGER` (`0` o `1`), fechas en formato **ISO 8601** (`TEXT`) y enumeraciones almacenadas como `TEXT`.
+- **Motor:** SQLite embebido (`Microsoft.Data.Sqlite` 10.0.\*)
+- **Ubicación del archivo:** `%LocalAppData%\BibliotecaHeisenberg\biblioteca.db`
+- **Configuración:** Tablas declaradas en modo **`STRICT`** para tipado rígido, claves foráneas habilitadas (`ForeignKeys = true`), valores booleanos almacenados como `INTEGER` (`0` o `1`), fechas en formato **ISO 8601** (`TEXT`) y enumeraciones almacenadas como `TEXT`.
 
 ### Diagrama Relacional
 
@@ -145,12 +146,14 @@ CREATE TABLE IF NOT EXISTS prestamos (
 ## 🔒 Transacciones ACID y Manejo de Excepciones
 
 ### Operaciones Atómicas (`PrestamoRepository`)
+
 1. **Registro de préstamo (`RegistrarPrestamoConTransaccion`):** Inicia una transacción (`BeginTransaction()`), actualiza `libros.disponible = 0` verificando disponibilidad e inserta el registro en `prestamos`. Si alguna operación falla, ejecuta `Rollback()`; si ambas tienen éxito, ejecuta `Commit()`.
 2. **Registro de devolución (`RegistrarDevolucionConTransaccion`):** Actualiza el préstamo a `estado = 'Devuelto'` con la fecha actual (`fecha_devolucion`) y restablece `libros.disponible = 1` dentro de la misma transacción.
 
 ### Control de Errores
-* **`SqliteException` con filtros de código:** Captura `SqliteErrorCode == 19` (`SQLITE_CONSTRAINT`) para informar al usuario sobre ISBN o documentos duplicados, o restricciones de integridad referencial, y `SqliteErrorCode is 5 or 6` cuando la base está bloqueada.
-* **Excepciones de dominio:** `LibroNoDisponibleException` y `UsuarioInactivoException` impiden préstamos inválidos antes de afectar la base de datos.
+
+- **`SqliteException` con filtros de código:** Captura `SqliteErrorCode == 19` (`SQLITE_CONSTRAINT`) para informar al usuario sobre ISBN o documentos duplicados, o restricciones de integridad referencial, y `SqliteErrorCode is 5 or 6` cuando la base está bloqueada.
+- **Excepciones de dominio:** `LibroNoDisponibleException` y `UsuarioInactivoException` impiden préstamos inválidos antes de afectar la base de datos.
 
 ---
 
@@ -158,40 +161,45 @@ CREATE TABLE IF NOT EXISTS prestamos (
 
 El desarrollo se gestionó de forma incremental siguiendo la metodología **Git Flow**:
 
+````text
+## 🌿 Flujo de Trabajo con Git Flow
+
+El desarrollo se gestionó de forma incremental sobre ramas `feature/*` partiendo de e integrándose en `develop` (manteniendo `main` protegida sin intervención directa según las directrices de entrega):
+
 ```text
-main (v1.1.0) ◄──────────────────────────────────────────────┐
-  ▲                                                            │
-  │ merge                                                      │ merge
-release/1.1.0 ◄────────────────────────┐                       │
-                                       │                       │
-develop ◄──┬── feature/sqlite-setup    │                       │
-           ├── feature/database-schema │                       │
-           ├── feature/libro-repository│                       │
-           ├── feature/usuario-repository                      │
-           ├── feature/prestamo-repository                     │
-           ├── feature/prestamo-transactions                   │
-           └── feature/services-refactor ──────────────────────┴──► merge
-```
+main (protegida)
+
+develop (v1.1.0) ◄──┬── feature/sqlite-setup
+                    ├── feature/database-schema
+                    ├── feature/libro-repository
+                    ├── feature/usuario-repository
+                    ├── feature/prestamo-repository
+                    ├── feature/prestamo-transactions
+                    └── feature/services-refactor
+````
 
 ### Ramas desarrolladas
-* `feature/sqlite-setup`: Instalación de `Microsoft.Data.Sqlite`, exclusiones en `.gitignore` (`*.db`) y creación de `Data/Database.cs`.
-* `feature/database-schema`: Definición de tablas `libros`, `usuarios` y `prestamos` con restricciones `STRICT`, `CHECK` y `FOREIGN KEY`.
-* `feature/libro-repository`: Interfaz `ILibroRepository` e implementación `LibroRepository` con consultas parametrizadas y `ExecuteScalar()`.
-* `feature/usuario-repository`: Interfaz `IUsuarioRepository` e implementación `UsuarioRepository`.
-* `feature/prestamo-repository`: Interfaz `IPrestamoRepository` e implementación `PrestamoRepository` con mapeo relacional (`INNER JOIN`).
-* `feature/prestamo-transactions`: Transacciones en préstamos/devoluciones y excepciones personalizadas (`LibroNoDisponibleException`, `UsuarioInactivoException`).
-* `feature/services-refactor`: Refactorización de `LibroService`, `UsuarioService` y `PrestamoService` con inyección de repositorios e integración en `Program.cs`.
-* `release/1.1.0`: Consolidación final integrada en `main` (etiquetada como **`v1.1.0`**) y sincronizada con `develop`.
+
+- `feature/sqlite-setup`: Instalación de `Microsoft.Data.Sqlite`, exclusiones en `.gitignore` (`*.db`) y creación de `Data/Database.cs`.
+- `feature/database-schema`: Definición de tablas `libros`, `usuarios` y `prestamos` con restricciones `STRICT`, `CHECK` y `FOREIGN KEY`.
+- `feature/libro-repository`: Interfaz `ILibroRepository` e implementación `LibroRepository` con consultas parametrizadas y `ExecuteScalar()`.
+- `feature/usuario-repository`: Interfaz `IUsuarioRepository` e implementación `UsuarioRepository`.
+- `feature/prestamo-repository`: Interfaz `IPrestamoRepository` e implementación `PrestamoRepository` con mapeo relacional (`INNER JOIN`).
+- `feature/prestamo-transactions`: Transacciones en préstamos/devoluciones y excepciones personalizadas (`LibroNoDisponibleException`, `UsuarioInactivoException`).
+- `feature/services-refactor`: Refactorización de `LibroService`, `UsuarioService` y `PrestamoService` con inyección de repositorios e integración en `Program.cs`.
+- `release/1.1.0`: Consolidación final integrada en `main` (etiquetada como **`v1.1.0`**) y sincronizada con `develop`.
 
 ---
 
 ## 🚀 Instalación y Ejecución
 
 ### Requisitos previos
-* **.NET SDK 10.0** o superior.
-* *(Opcional)* **DB Browser for SQLite** o CLI `sqlite3` para inspeccionar `biblioteca.db`.
+
+- **.NET SDK 10.0** o superior.
+- _(Opcional)_ **DB Browser for SQLite** o CLI `sqlite3` para inspeccionar `biblioteca.db`.
 
 ### Pasos para ejecutar
+
 ```bash
 # 1. Clonar el repositorio
 git clone <URL_DEL_REPOSITORIO>
