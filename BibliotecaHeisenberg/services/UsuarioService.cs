@@ -1,129 +1,64 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BibliotecaHeisenberg.Models;
+using BibliotecaHeisenberg.Repositories;
 
 namespace BibliotecaHeisenberg.Services
 {
     public class UsuarioService
     {
-        private List<Usuario> listaUsuarios = new List<Usuario>();
+        private readonly IUsuarioRepository _repositorio;
 
-        // Operaciones básicas
-        public void AgregarUsuario(Usuario nuevoUsuario)
+        public UsuarioService(IUsuarioRepository repositorio)
         {
-            listaUsuarios.Add(nuevoUsuario);
+            _repositorio = repositorio;
         }
 
-        public bool EliminarUsuario(int idUsuario)
+        public long RegistrarUsuario(Usuario usuario)
         {
-            Usuario usuarioAEliminar = null;
-
-            foreach (Usuario usuarioActual in listaUsuarios)
-            {
-                if (usuarioActual.Id == idUsuario)
-                {
-                    usuarioAEliminar = usuarioActual;
-                    break;
-                }
-            }
-
-            if (usuarioAEliminar != null)
-            {
-                listaUsuarios.Remove(usuarioAEliminar);
-                return true;
-            }
-
-            return false;
+            return _repositorio.Crear(usuario);
         }
 
-        public List<Usuario> ObtenerTodos()
+        public IReadOnlyList<Usuario> ObtenerTodos()
         {
-            return listaUsuarios;
+            return _repositorio.ObtenerTodos();
         }
 
-        // Búsquedas (por documento o nombre)
-        public Usuario BuscarPorDocumento(string documentoBuscado)
+        public Usuario? BuscarPorId(long id)
         {
-            foreach (Usuario usuarioActual in listaUsuarios)
-            {
-                if (usuarioActual.Documento.ToLower() == documentoBuscado.ToLower())
-                {
-                    return usuarioActual;
-                }
-            }
-            return null;
+            return _repositorio.ObtenerPorId(id);
         }
 
-        public List<Usuario> BuscarPorNombre(string nombreBuscado)
+        public Usuario? BuscarPorDocumento(string documento)
         {
-            List<Usuario> usuariosEncontrados = new List<Usuario>();
-
-            foreach (Usuario usuarioActual in listaUsuarios)
-            {
-                if (usuarioActual.Nombre.ToLower().Contains(nombreBuscado.ToLower()))
-                {
-                    usuariosEncontrados.Add(usuarioActual);
-                }
-            }
-
-            return usuariosEncontrados;
+            return _repositorio.ObtenerPorDocumento(documento);
         }
 
-        // Ordenación (por nombre)
-        public List<Usuario> OrdenarPorNombre()
+        public IReadOnlyList<Usuario> BuscarPorNombre(string texto)
         {
-            List<Usuario> usuariosOrdenados = new List<Usuario>(listaUsuarios);
-
-            for (int indicePasada = 0; indicePasada < usuariosOrdenados.Count - 1; indicePasada++)
-            {
-                for (int indiceComparacion = 0; indiceComparacion < usuariosOrdenados.Count - indicePasada - 1; indiceComparacion++)
-                {
-                    if (usuariosOrdenados[indiceComparacion].Nombre.CompareTo(usuariosOrdenados[indiceComparacion + 1].Nombre) > 0)
-                    {
-                        Usuario usuarioTemporal = usuariosOrdenados[indiceComparacion];
-                        usuariosOrdenados[indiceComparacion] = usuariosOrdenados[indiceComparacion + 1];
-                        usuariosOrdenados[indiceComparacion + 1] = usuarioTemporal;
-                    }
-                }
-            }
-
-            return usuariosOrdenados;
+            return _repositorio.BuscarPorNombre(texto);
         }
 
-        // KPIs y estadísticas
-        public int TotalUsuarios()
+        public IReadOnlyList<Usuario> OrdenarPorNombre()
         {
-            return listaUsuarios.Count;
+            return _repositorio.ObtenerTodos()
+                .OrderBy(u => u.Nombre)
+                .ToList();
         }
 
-        public int TotalActivos()
+        public bool ActualizarUsuario(Usuario usuario)
         {
-            int cantidadActivos = 0;
-
-            foreach (Usuario usuarioActual in listaUsuarios)
-            {
-                if (usuarioActual.Activo)
-                {
-                    cantidadActivos++;
-                }
-            }
-
-            return cantidadActivos;
+            return _repositorio.Actualizar(usuario);
         }
 
-        public int TotalInactivos()
+        public bool EliminarUsuario(long id)
         {
-            int cantidadInactivos = 0;
-
-            foreach (Usuario usuarioActual in listaUsuarios)
-            {
-                if (!usuarioActual.Activo)
-                {
-                    cantidadInactivos++;
-                }
-            }
-
-            return cantidadInactivos;
+            return _repositorio.Eliminar(id);
         }
+
+        // KPIs resueltos con ExecuteScalar() desde el repositorio
+        public long ObtenerTotalUsuarios() => _repositorio.ContarTotal();
+        public long ObtenerTotalActivos() => _repositorio.ContarActivos();
     }
 }

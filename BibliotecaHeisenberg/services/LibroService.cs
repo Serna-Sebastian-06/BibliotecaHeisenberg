@@ -1,176 +1,79 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BibliotecaHeisenberg.Models;
+using BibliotecaHeisenberg.Repositories;
 
 namespace BibliotecaHeisenberg.Services
 {
     public class LibroService
     {
-        private List<Libro> listaLibros = new List<Libro>();
+        private readonly ILibroRepository _repositorio;
 
-        // Operaciones básicas
-        public void AgregarLibro(Libro nuevoLibro)
+        public LibroService(ILibroRepository repositorio)
         {
-            listaLibros.Add(nuevoLibro);
+            _repositorio = repositorio;
         }
 
-        public bool EliminarLibro(int idLibro)
+        public long RegistrarLibro(Libro libro)
         {
-            Libro libroAEliminar = null;
-
-            foreach (Libro libroActual in listaLibros)
-            {
-                if (libroActual.Id == idLibro)
-                {
-                    libroAEliminar = libroActual;
-                    break;
-                }
-            }
-
-            if (libroAEliminar != null && libroAEliminar.Disponible)
-            {
-                listaLibros.Remove(libroAEliminar);
-                return true;
-            }
-
-            return false;
+            return _repositorio.Crear(libro);
         }
 
-        public List<Libro> ObtenerTodos()
+        public IReadOnlyList<Libro> ObtenerTodos()
         {
-            return listaLibros;
+            return _repositorio.ObtenerTodos();
         }
 
-        // Búsquedas (por ISBN, título o autor)
-        public Libro BuscarPorIsbn(string isbnBuscado)
+        public Libro? BuscarPorId(long id)
         {
-            foreach (Libro libroActual in listaLibros)
-            {
-                if (libroActual.ISBN.ToLower() == isbnBuscado.ToLower())
-                {
-                    return libroActual;
-                }
-            }
-            return null;
+            return _repositorio.ObtenerPorId(id);
         }
 
-        public Libro BuscarPorId(int idBuscado)
+        public Libro? BuscarPorIsbn(string isbn)
         {
-            foreach (Libro libroActual in listaLibros)
-            {
-                if (libroActual.Id == idBuscado)
-                {
-                    return libroActual;
-                }
-            }
-            return null;
+            return _repositorio.ObtenerPorIsbn(isbn);
         }
 
-        public List<Libro> BuscarPorTitulo(string tituloBuscado)
+        public IReadOnlyList<Libro> BuscarPorTitulo(string texto)
         {
-            List<Libro> librosEncontrados = new List<Libro>();
-
-            foreach (Libro libroActual in listaLibros)
-            {
-                if (libroActual.Titulo.ToLower().Contains(tituloBuscado.ToLower()))
-                {
-                    librosEncontrados.Add(libroActual);
-                }
-            }
-
-            return librosEncontrados;
+            return _repositorio.BuscarPorTitulo(texto);
         }
 
-        public List<Libro> BuscarPorAutor(string autorBuscado)
+        public IReadOnlyList<Libro> BuscarPorAutor(string texto)
         {
-            List<Libro> librosEncontrados = new List<Libro>();
-
-            foreach (Libro libroActual in listaLibros)
-            {
-                if (libroActual.Autor.ToLower().Contains(autorBuscado.ToLower()))
-                {
-                    librosEncontrados.Add(libroActual);
-                }
-            }
-
-            return librosEncontrados;
+            return _repositorio.ObtenerTodos()
+                .Where(l => l.Autor.Contains(texto.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
-        // Ordenación (por título o año)
-        public List<Libro> OrdenarPorTitulo()
+        public IReadOnlyList<Libro> OrdenarPorTitulo()
         {
-            List<Libro> librosOrdenados = new List<Libro>(listaLibros);
-
-            for (int indicePasada = 0; indicePasada < librosOrdenados.Count - 1; indicePasada++)
-            {
-                for (int indiceComparacion = 0; indiceComparacion < librosOrdenados.Count - indicePasada - 1; indiceComparacion++)
-                {
-                    if (librosOrdenados[indiceComparacion].Titulo.CompareTo(librosOrdenados[indiceComparacion + 1].Titulo) > 0)
-                    {
-                        Libro libroTemporal = librosOrdenados[indiceComparacion];
-                        librosOrdenados[indiceComparacion] = librosOrdenados[indiceComparacion + 1];
-                        librosOrdenados[indiceComparacion + 1] = libroTemporal;
-                    }
-                }
-            }
-
-            return librosOrdenados;
+            return _repositorio.ObtenerTodos()
+                .OrderBy(l => l.Titulo)
+                .ToList();
         }
 
-        public List<Libro> OrdenarPorAnio()
+        public IReadOnlyList<Libro> OrdenarPorAnio()
         {
-            List<Libro> librosOrdenados = new List<Libro>(listaLibros);
-
-            for (int indicePasada = 0; indicePasada < librosOrdenados.Count - 1; indicePasada++)
-            {
-                for (int indiceComparacion = 0; indiceComparacion < librosOrdenados.Count - indicePasada - 1; indiceComparacion++)
-                {
-                    if (librosOrdenados[indiceComparacion].Anio > librosOrdenados[indiceComparacion + 1].Anio)
-                    {
-                        Libro libroTemporal = librosOrdenados[indiceComparacion];
-                        librosOrdenados[indiceComparacion] = librosOrdenados[indiceComparacion + 1];
-                        librosOrdenados[indiceComparacion + 1] = libroTemporal;
-                    }
-                }
-            }
-
-            return librosOrdenados;
+            return _repositorio.ObtenerTodos()
+                .OrderByDescending(l => l.Anio)
+                .ToList();
         }
 
-        // KPIs y estadísticas
-        public int TotalLibros()
+        public bool ActualizarLibro(Libro libro)
         {
-            return listaLibros.Count;
+            return _repositorio.Actualizar(libro);
         }
 
-        public int TotalDisponibles()
+        public bool EliminarLibro(long id)
         {
-            int cantidadDisponibles = 0;
-
-            foreach (Libro libroActual in listaLibros)
-            {
-                if (libroActual.Disponible)
-                {
-                    cantidadDisponibles++;
-                }
-            }
-
-            return cantidadDisponibles;
+            return _repositorio.Eliminar(id);
         }
 
-        public int TotalPrestados()
-        {
-            int cantidadPrestados = 0;
-
-            foreach (Libro libroActual in listaLibros)
-            {
-                if (!libroActual.Disponible)
-                {
-                    cantidadPrestados++;
-                }
-            }
-
-            return cantidadPrestados;
-        }
+        // KPIs resueltos con ExecuteScalar() desde el repositorio
+        public long ObtenerTotalLibros() => _repositorio.ContarTotal();
+        public long ObtenerTotalDisponibles() => _repositorio.ContarDisponibles();
+        public long ObtenerTotalPrestados() => ObtenerTotalLibros() - ObtenerTotalDisponibles();
     }
 }
